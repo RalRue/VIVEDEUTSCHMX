@@ -224,11 +224,21 @@ for (const storage of [{getFails: true, setFails: true}, {setFails: true}, {save
     const home = homepage(storage);
     assert.equal(home.document.documentElement.lang, 'es');
     assert.ok(home.school.href.startsWith('https://wa.me/5213352147364?text='));
-    assert.ok(home.angela.href.startsWith('https://wa.me/523151104908?text='));
+    assert.ok(home.angela.href.startsWith('https://wa.me/5213352147364?text='));
     home.buttons[2].fire('click');
     assert.equal(home.document.documentElement.lang, 'de', 'Storage failure must not stop language selection');
     home.menu.fire('click');
     assert.equal(home.menu.getAttribute('aria-expanded'), 'true', 'Storage failure must not stop mobile navigation');
+}
+for (const [lang, ralph, angela] of [['es', 'Hola Ralph,', 'Hola Angela,'],
+    ['en', 'Hello Ralph,', 'Hello Angela,'], ['de', 'Hallo Ralph,', 'Hallo Angela,']]) {
+    const localized = homepage({savedLang: lang});
+    const schoolLink = new URL(localized.school.href);
+    const serviceLink = new URL(localized.angela.href);
+    assert.equal(schoolLink.pathname, '/5213352147364');
+    assert.equal(serviceLink.pathname, schoolLink.pathname);
+    assert.ok(schoolLink.searchParams.get('text').startsWith(ralph));
+    assert.ok(serviceLink.searchParams.get('text').startsWith(angela));
 }
 const home = homepage();
 home.menu.fire('click');
@@ -254,7 +264,9 @@ assert.equal(home.events.length, 1, 'A withdrawal must immediately block further
 const html = read('index.html');
 assert.match(html, /<a[^>]+href="https:\/\/ralphrudiger\.setmore\.com"[^>]+id="setmore-trigger"/);
 assert.equal(html.includes('anywhere-book-now.js'), false, 'Booking must not require the integration script');
-for (const tag of html.matchAll(/<a\b[^>]*class="[^"]*(?:school-whatsapp-link|angela-whatsapp-link)[^"]*"[^>]*>/g)) {
+const whatsappTags = [...html.matchAll(/<a\b[^>]*class="[^"]*(?:school-whatsapp-link|angela-whatsapp-link)[^"]*"[^>]*>/g)];
+assert.equal(whatsappTags.length, 6, 'All six homepage WhatsApp entry points must be verified');
+for (const tag of whatsappTags) {
     const isSchool = tag[0].match(/class="[^"]*\bschool-whatsapp-link\b/);
     const href = tag[0].match(/href="([^"]+)"/)?.[1];
     const fallback = homepage();

@@ -40,8 +40,7 @@ setLanguage(currentLang);
 
 // ===== CONTACT CHANNELS =====
 const contactChannels = {
-    schoolWhatsApp: '5213352147364',
-    languageServicesWhatsApp: '523151104908',
+    businessWhatsApp: '5213352147364',
     schoolMessages: {
         es: 'Hola Ralph, me interesa aprender alemán con VIVE DEUTSCH MX. Quisiera información sobre grupos o clases individuales.',
         en: 'Hello Ralph, I am interested in learning German with VIVE DEUTSCH MX. I would like information about groups or individual lessons.',
@@ -64,15 +63,12 @@ function updateContactLinks() {
     const lang = currentLang || 'es';
 
     document.querySelectorAll('.angela-whatsapp-link').forEach(link => {
-        const phone = link.dataset.phone || contactChannels.languageServicesWhatsApp;
-        if (!phone) return;
-
-        link.href = buildWhatsAppUrl(phone, contactChannels.languageServicesMessages[lang] || contactChannels.languageServicesMessages.es);
+        link.href = buildWhatsAppUrl(contactChannels.businessWhatsApp, contactChannels.languageServicesMessages[lang] || contactChannels.languageServicesMessages.es);
         link.classList.remove('is-hidden');
     });
 
     document.querySelectorAll('.school-whatsapp-link').forEach(link => {
-        link.href = buildWhatsAppUrl(contactChannels.schoolWhatsApp, contactChannels.schoolMessages[lang] || contactChannels.schoolMessages.es);
+        link.href = buildWhatsAppUrl(contactChannels.businessWhatsApp, contactChannels.schoolMessages[lang] || contactChannels.schoolMessages.es);
     });
 
     document.querySelectorAll('.group-inquiry-link').forEach(link => {
