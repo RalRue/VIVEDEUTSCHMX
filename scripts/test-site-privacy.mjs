@@ -223,7 +223,7 @@ function homepage({savedLang = null, getFails = false, setFails = false, search 
 for (const storage of [{getFails: true, setFails: true}, {setFails: true}, {savedLang: 'unsupported'}]) {
     const home = homepage(storage);
     assert.equal(home.document.documentElement.lang, 'es');
-    assert.ok(home.school.href.startsWith('https://wa.me/523151109282?text='));
+    assert.ok(home.school.href.startsWith('https://wa.me/5213352147364?text='));
     assert.ok(home.angela.href.startsWith('https://wa.me/523151104908?text='));
     home.buttons[2].fire('click');
     assert.equal(home.document.documentElement.lang, 'de', 'Storage failure must not stop language selection');
@@ -255,7 +255,11 @@ const html = read('index.html');
 assert.match(html, /<a[^>]+href="https:\/\/ralphrudiger\.setmore\.com"[^>]+id="setmore-trigger"/);
 assert.equal(html.includes('anywhere-book-now.js'), false, 'Booking must not require the integration script');
 for (const tag of html.matchAll(/<a\b[^>]*class="[^"]*(?:school-whatsapp-link|angela-whatsapp-link)[^"]*"[^>]*>/g)) {
-    assert.match(tag[0], /href="https:\/\/wa\.me\/52315110(?:9282|4908)\?text=[^"]+"/, 'Contact links must also work before JavaScript runs');
+    const isSchool = tag[0].match(/class="[^"]*\bschool-whatsapp-link\b/);
+    const href = tag[0].match(/href="([^"]+)"/)?.[1];
+    const fallback = homepage();
+    assert.equal(href, isSchool ? fallback.school.href : fallback.angela.href,
+        'Each static contact must match its own runtime Spanish number and greeting');
 }
 console.log('SITE_PRIVACY=PASS: storage failures, withdrawal, provider gates, focus semantics, static contacts, language and blog navigation');
 

@@ -40,7 +40,7 @@ setLanguage(currentLang);
 
 // ===== CONTACT CHANNELS =====
 const contactChannels = {
-    schoolWhatsApp: '523151109282',
+    schoolWhatsApp: '5213352147364',
     languageServicesWhatsApp: '523151104908',
     schoolMessages: {
         es: 'Hola Ralph, me interesa aprender alemán con VIVE DEUTSCH MX. Quisiera información sobre grupos o clases individuales.',
