@@ -55,17 +55,25 @@ function render(){
  if(step<3){const part=placement[step];$('progress').textContent=`Block ${step+1} von 3 · ${part.title}`;
  $('stage').append(node('p','Lies. Wähle eine Antwort. Du darfst stoppen.'));
  const text=node('p',part.text);text.className='passage';text.lang='de';$('stage').append(text);
- part.questions.forEach((q,i)=>{const field=node('fieldset'),legend=node('legend',`${step*4+i+1}. ${q[0]}`);field.append(legend);
- [...q[1],'Ich weiß es nicht'].forEach((option,j)=>{const label=node('label');label.className='option';const input=node('input');input.type='radio';input.name=`q${i}`;input.value=j;input.checked=answers[step][i]===j;input.onchange=()=>{answers[step][i]=j;};label.append(input,document.createTextNode(option));field.append(label);});
- const clear=node('button','Antwort freilassen');clear.type='button';clear.onclick=()=>{answers[step][i]=null;render();};field.append(clear);$('stage').append(field);});
+ part.questions.forEach((q,i)=>{const field=node('fieldset'),legend=node('legend',`${step*4+i+1}. ${q[0]}`);field.append(legend);const radios=[];
+ [...q[1],'Ich weiß es nicht'].forEach((option,j)=>{const label=node('label');label.className='option';const input=node('input');input.type='radio';input.name=`q${i}`;input.value=j;input.checked=answers[step][i]===j;input.onchange=()=>{answers[step][i]=j;};radios.push(input);label.append(input,document.createTextNode(option));field.append(label);});
+ const clear=node('button','Antwort freilassen');clear.type='button';clear.onclick=()=>{answers[step][i]=null;radios.forEach(input=>{input.checked=false;});};field.append(clear);$('stage').append(field);});
  }else{
  $('progress').textContent='Schreiben · nur eine Aufgabe';
  $('stage').append(node('p','Wähle eine Aufgabe. Du darfst eine leichtere wählen oder Schreiben auslassen. Deine Entwürfe bleiben beim Wechsel erhalten. Nur die ausgewählte Schreibprobe wird gesendet; andere Entwürfe kannst du mit deinen Antworten herunterladen. Die Auswahl beweist kein Niveau. Benutze erfundene Angaben.'));
  const select=node('select');select.id='writing-choice';select.setAttribute('aria-label','Schreibaufgabe');
  const empty=node('option','Schreiben auslassen');empty.value='';select.append(empty);
  writingTasks.forEach((t,i)=>{const option=node('option',`W${i+1}`);option.value=String(i);select.append(option);});select.value=writingTask===null?'':String(writingTask);
- select.onchange=()=>{capture();writingTask=select.value===''?null:Number(select.value);render();};$('stage').append(select);
- if(writingTask!==null){const label=node('label',writingTasks[writingTask]);const area=node('textarea');area.id='writing';area.maxLength=1800;area.lang='de';area.spellcheck=false;area.value=writing[writingTask];area.oninput=()=>{writing[writingTask]=area.value;};label.append(area);$('stage').append(label);}
+ const writingFields=node('div');
+ function renderWritingFields(){
+  writingFields.replaceChildren();
+  if(writingTask===null)return;
+  const task=writingTask;const label=node('label',writingTasks[task]);const area=node('textarea');
+  area.id='writing';area.maxLength=1800;area.lang='de';area.spellcheck=false;area.value=writing[task];
+  area.oninput=()=>{writing[task]=area.value;};label.append(area);writingFields.append(label);
+ }
+ select.onchange=()=>{capture();writingTask=select.value===''?null:Number(select.value);renderWritingFields();};
+ $('stage').append(select,writingFields);renderWritingFields();
  }
  $('back').disabled=step===0;$('next').textContent=step===3?'Antworten prüfen':'Weiter';$('stop').hidden=step===3;
  $('progress').tabIndex=-1;$('progress').focus();

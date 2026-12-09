@@ -7,8 +7,8 @@ async function setup(hash=accessHash(),options={}){
  const {createHandler}=await import('../api/placement-access-check.mjs');
  let clock=TEST_NOW+(options.deviceOffset||0),elapsed=0,accessChecks=0,failCheck=options.failCheck;
  class ClockDate extends Date{constructor(...args){super(...(args.length?args:[clock]));}static now(){return clock;}}
- const elements=new Map(),events={},sent=[],blobs=[];let mode='lost',calls=0,release;const pending=[];
- function element(){return {hidden:false,disabled:false,value:'',checked:false,textContent:'',children:[],setAttribute(){},append(...c){this.children.push(...c);},replaceChildren(){this.children=[];},focus(){},click(){}};}
+ const elements=new Map(),events={},sent=[],blobs=[];let mode='lost',calls=0,release,active;const pending=[];
+ function element(){return {hidden:false,disabled:false,value:'',checked:false,textContent:'',children:[],setAttribute(){},append(...c){this.children.push(...c);},replaceChildren(...c){this.children=c;},focus(){active=this;},click(){}};}
  const find=(n,id)=>n.id===id?n:n.children?.map(c=>typeof c==='object'?find(c,id):null).find(Boolean);
  const get=id=>{for(const n of elements.values()){const live=find(n,id);if(live)return live;}if(!elements.has(id))elements.set(id,element());return elements.get(id);};
  const location={hash,pathname:'/consulta/nivel/'};
@@ -17,10 +17,32 @@ async function setup(hash=accessHash(),options={}){
  return {ok:!['expired','conflict'].includes(mode),status:mode==='expired'?401:mode==='conflict'?409:200,json:async()=>({ok:true,stored:true,id:JSON.parse(opts.body).id,version:mode==='wrong-version'?'future':'draft-2026-09-30-v2-1',test:true,reading:mode==='bad-profile'?[]:mockScores(JSON.parse(opts.body))})};}});
  const selected={};for(const file of ['questions.js','nivel.js'])vm.runInContext(fs.readFileSync(__dirname+'/../consulta/nivel/'+file,'utf8'),context);
  await vm.runInContext('initialAccessCheck',context);
- return {context,get,events,sent,blobs,location,selected,checkCalls:()=>accessChecks,recoverCheck:()=>{failCheck=false;},run:code=>vm.runInContext(code,context),calls:()=>calls,advance:ms=>{clock+=ms;elapsed+=ms;},mode:v=>mode=v,release:()=>pending.splice(0).forEach(fn=>fn())};
+ return {context,get,active:()=>active,events,sent,blobs,location,selected,checkCalls:()=>accessChecks,recoverCheck:()=>{failCheck=false;},run:code=>vm.runInContext(code,context),calls:()=>calls,advance:ms=>{clock+=ms;elapsed+=ms;},mode:v=>mode=v,release:()=>pending.splice(0).forEach(fn=>fn())};
 }
 (async()=>{
  const {validatePlacement}=await import('../api/_placement.mjs');
+ const editFocus=await setup('');
+ editFocus.get('start').onclick();
+ assert.equal(editFocus.active(),editFocus.get('progress'),'Starting moves to the section heading');
+ const [field,neighbor]=editFocus.get('stage').children.slice(2);
+ const radio=field.children[1].children[0],clear=field.children.at(-1);
+ const neighborRadio=neighbor.children[1].children[0];
+ radio.checked=true;radio.onchange();neighborRadio.checked=true;neighborRadio.onchange();
+ clear.focus();clear.onclick();
+ assert.equal(editFocus.active(),clear,'Clearing keeps focus on the same button');
+ assert.equal(editFocus.get('stage').children[2],field,'Clearing must not rebuild the field');
+ assert.equal(radio.checked,false);
+ assert.equal(neighborRadio.checked,true);
+ assert.equal(editFocus.run('answers[0][0]'),null);
+ editFocus.get('stop').onclick();
+ assert.equal(editFocus.active(),editFocus.get('progress'),'Section transition still moves to the heading');
+ const choiceControl=editFocus.get('writing-choice');choiceControl.focus();
+ for(const value of ['0','1','','0']){
+  choiceControl.value=value;choiceControl.onchange();
+  assert.equal(editFocus.get('writing-choice'),choiceControl,'Switching tasks keeps the same select');
+  assert.equal(editFocus.active(),choiceControl,'Switching tasks keeps the select focused');
+  if(value==='0'){const area=editFocus.get('writing');if(!area.value){area.value='First draft';area.oninput();}else assert.equal(area.value,'First draft');}
+ }
  const ui=await setup(),{get,run}=ui;assert.match(get('mode').textContent,/límite de envío/,'Personal access shows its server-checked deadline before starting');assert.equal(ui.location.hash,'');
  const unload=()=>{let prevented=false;ui.events.beforeunload({preventDefault(){prevented=true;}});return prevented;};
  assert.equal(unload(),false);get('start').onclick();get('test').onsubmit({preventDefault(){}});assert.equal(unload(),false,'Visited empty block must not warn');
