@@ -15,8 +15,8 @@
   <main>
     <h1>Tu próximo paso en alemán</h1>
     <p>Cuéntanos qué buscas. Ralph revisará tu consulta para proponerte un grupo adecuado.</p>
-    <noscript><p>Para enviar este formulario necesitas JavaScript. Si no puedes activarlo, escribe a <a href="mailto:ralph_stoecker@live.com">ralph_stoecker@live.com</a>. No incluyas documentos ni datos bancarios.</p></noscript>
-    <form id="inquiry" method="post" action="/api/inquiry" novalidate>
+    <p id="inquiry-fallback">Si el formulario no se carga, puedes escribirnos a <a href="mailto:ralph_stoecker@live.com">ralph_stoecker@live.com</a>. No incluyas documentos ni datos bancarios.</p>
+    <form id="inquiry" method="post" action="/api/inquiry" novalidate hidden>
       <label>Nombre<input name="name" autocomplete="given-name" maxlength="100" required></label>
       <label>Correo electrónico<input name="email" type="email" autocomplete="email" maxlength="254" required></label>
       <div class="columns">
@@ -33,7 +33,7 @@
         <p>Estas opciones no son necesarias para enviar tu consulta. Los proveedores pueden recibir datos técnicos, como la dirección IP y datos del navegador.</p>
       </fieldset>
       <p class="note">Enviar no reserva un lugar ni genera cobros. Antes de inscribirte recibirás calendario, precio total y condiciones por escrito. No incluyas documentos ni datos bancarios.</p>
-      <button type="submit">Enviar consulta</button>
+      <button type="submit" disabled>Enviar consulta</button>
     </form>
     <section id="success" hidden tabindex="-1"><h2>Recibimos tu consulta</h2><p>Tu consulta llegó a Ralph. Te responderá por correo desde ralph_stoecker@live.com cuando tenga información concreta. No se ha reservado un lugar ni generado ningún cobro.</p><a href="/">Volver a VIVE DEUTSCH MX</a></section>
     <section id="placement-pilot" hidden><h2>¿Ya estudiaste alemán?</h2><p>Si no sabes qué nivel elegir, puedes hacer una prueba breve de lectura y escritura. Es opcional; tu consulta ya está guardada. Si empiezas desde cero, no necesitas hacerla. El acceso funciona durante 24 horas en este navegador y requiere una cookie técnica.</p><a id="placement-link" href="nivel/" rel="noopener noreferrer">Hacer la prueba de orientación</a></section>

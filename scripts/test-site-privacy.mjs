@@ -198,14 +198,16 @@ function homepage({savedLang = null, getFails = false, setFails = false, search 
     const document = {documentElement: {lang: 'es'}, addEventListener(name, callback) { keyEvents[name] = callback; }};
     const make = () => new Element('button', document);
     const buttons = ['es', 'en', 'de'].map(lang => { const button = make(); button.dataset.lang = lang; return button; });
-    const card = make(), toggle = make(), school = make(), angela = make(), menu = make(), links = make();
+    const card = make(), toggle = make(), school = make(), angela = make(), parents = make(), menu = make(), links = make();
+    parents.setAttribute('data-i18n', 'parents.cta1');
     toggle.classes.add('blog-toggle');
     toggle.setAttribute('data-i18n', 'blog.read-more');
     toggle.closest = () => card;
     const firstLink = new Element('a', document);
     links.appendChild(firstLink);
     links.querySelectorAll = () => [];
-    const selectors = {'.lang-btn': buttons, '[data-i18n]': [toggle], '.school-whatsapp-link': [school], '.angela-whatsapp-link': [angela], '.blog-toggle': [toggle]};
+    const selectors = {'.lang-btn': buttons, '[data-i18n]': [toggle, parents], '.parents-whatsapp-link': [parents], '.school-whatsapp-link': [school], '.angela-whatsapp-link': [angela], '.blog-toggle': [toggle]};
+    selectors['.school-whatsapp-link, .parents-whatsapp-link'] = [school, parents];
     document.querySelectorAll = selector => selectors[selector] || [];
     document.querySelector = selector => ({'.menu-toggle': menu, '.nav-links': links})[selector] || null;
     document.getElementById = id => ['year', 'navbar'].includes(id) ? make() : null;
@@ -217,7 +219,7 @@ function homepage({savedLang = null, getFails = false, setFails = false, search 
     vm.runInContext(read('attribution.js'), context);
     vm.runInContext(read('translations.js'), context);
     vm.runInContext(read('script.js'), context);
-    return {document, window, buttons, card, toggle, school, angela, menu, firstLink, keyEvents, events, run: code => vm.runInContext(code, context)};
+    return {document, window, buttons, card, toggle, school, angela, parents, menu, firstLink, keyEvents, events, run: code => vm.runInContext(code, context)};
 }
 
 for (const storage of [{getFails: true, setFails: true}, {setFails: true}, {savedLang: 'unsupported'}]) {
@@ -264,6 +266,31 @@ assert.equal(home.events.length, 1, 'A withdrawal must immediately block further
 const html = read('index.html');
 assert.match(html, /<a[^>]+href="https:\/\/ralphrudiger\.setmore\.com"[^>]+id="setmore-trigger"/);
 assert.equal(html.includes('anywhere-book-now.js'), false, 'Booking must not require the integration script');
+const parentsTag = html.match(/<a[^>]+data-i18n="parents.cta1"[^>]*>/)?.[0];
+assert.ok(parentsTag?.includes('parents-whatsapp-link'), 'Parents need a direct contact, not the general booking section');
+assert.equal(parentsTag.match(/href="([^"]+)"/)?.[1], homepage().parents.href,
+    'The parents contact must work in Spanish even without JavaScript');
+const parentsHome = homepage({search: '?utm_campaign=synthetic_private_answer'});
+for (const [index, greeting, topic] of [[0, 'Hola Ralph,', 'hijo o hija'], [1, 'Hello Ralph,', 'my child'], [2, 'Hallo Ralph,', 'mein Kind']]) {
+    parentsHome.buttons[index].fire('click');
+    const target = new URL(parentsHome.parents.href);
+    assert.equal(target.origin, 'https://wa.me');
+    assert.equal(target.pathname, '/5213352147364');
+    assert.deepEqual([...target.searchParams.keys()], ['text']);
+    assert.ok(target.searchParams.get('text').startsWith(greeting));
+    assert.ok(target.searchParams.get('text').includes(topic));
+    assert.match(parentsHome.parents.textContent, /WhatsApp/);
+}
+parentsHome.parents.fire('click');
+assert.equal(parentsHome.events.length, 0, 'Do not record the click before consent');
+parentsHome.window.viveConsent = {allows: key => key === 'analytics'};
+parentsHome.parents.fire('click');
+assert.equal(parentsHome.events.length, 1);
+assert.equal(parentsHome.events[0][1], 'whatsapp_click');
+assert.equal(parentsHome.events[0][2].contact, 'ralph');
+assert.equal(parentsHome.events[0][2].pillar, 'german_classes');
+assert.equal(parentsHome.events[0][2].campaign_id, 'none');
+assert.equal(JSON.stringify(parentsHome.events).includes('mein Kind'), false, 'Never record the prefilled text');
 const whatsappTags = [...html.matchAll(/<a\b[^>]*class="[^"]*(?:school-whatsapp-link|angela-whatsapp-link)[^"]*"[^>]*>/g)];
 assert.equal(whatsappTags.length, 6, 'All six homepage WhatsApp entry points must be verified');
 for (const tag of whatsappTags) {

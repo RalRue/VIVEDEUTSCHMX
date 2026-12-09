@@ -1,6 +1,7 @@
 import {sendMeasurement, safeAttribution} from './measurement.mjs';
 
 const form = document.querySelector('#inquiry');
+const fallback = document.querySelector('#inquiry-fallback');
 const status = document.querySelector('#status');
 const button = form.querySelector('button[type=submit]');
 let requestId = crypto.randomUUID();
@@ -67,4 +68,9 @@ form.addEventListener('submit', async event => {
     busy = false; button.disabled = false; button.textContent = 'Reintentar envío';
   }
 });
+
+// Keep the native form unavailable until its JSON submit handler is installed.
+button.disabled = false;
+form.hidden = false;
+fallback.hidden = true;
 

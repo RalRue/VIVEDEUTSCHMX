@@ -116,7 +116,7 @@ assert.ok(!/analytics\.js|meta-pixel\.js|googletagmanager|fbevents/.test(html));
 assert.ok(!/checked/.test(html));
 assert.ok(html.includes('type="email"'));
 assert.match(html,/<form\b[^>]*method="post"[^>]*action="\/api\/inquiry"/,'Native submission must never put contact data in a URL');
-assert.match(html,/<noscript>.*ralph_stoecker@live\.com/);
+assert.match(html,/<p id="inquiry-fallback">[^<]*<a href="mailto:ralph_stoecker@live\.com">/);
 const ui = readFileSync(new URL('../consulta/inquiry.js',import.meta.url),'utf8');
 assert.ok(ui.includes("fetch('/api/inquiry'"));
 assert.ok(ui.includes("credentials: 'same-origin'"));

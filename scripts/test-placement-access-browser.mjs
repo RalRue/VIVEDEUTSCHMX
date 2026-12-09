@@ -114,6 +114,8 @@ try {
   const first=await page(origin+'/consulta/');
   await command('Fetch.enable',{patterns:[{urlPattern:'https://*',requestStage:'Request'}]},first.sessionId);
   await until(()=>evaluate(first.sessionId,"document.readyState==='complete'&&!!document.querySelector('#inquiry')"),'form ready');
+  assert.equal(await evaluate(first.sessionId,"document.querySelector('#inquiry').hidden||document.querySelector('#inquiry button[type=submit]').disabled"),false,'Successful setup reveals an enabled form');
+  assert.equal(await evaluate(first.sessionId,"document.querySelector('#inquiry-fallback').hidden"),true);
   assert.equal(await fill(first.sessionId,'a@b'),true,'Exercise real HTML email validation before server rejection');
   await until(()=>evaluate(first.sessionId,"document.querySelector('#status').textContent.includes('No se guardó')"),'definitive rejection');
   await fill(first.sessionId,'first@example.invalid',true);
@@ -210,34 +212,34 @@ try {
   assert.equal(await evaluate(fresh.sessionId,"document.querySelector('#send').disabled"),true);
   assert.equal((await freshCookies()).cookies.length,0);
 
-  const nojs=await page('about:blank');
-  await command('Emulation.setScriptExecutionDisabled',{value:true},nojs.sessionId);
-  await command('Page.navigate',{url:origin+'/consulta/'},nojs.sessionId);
-  await until(async()=>{
-    const {root}=await command('DOM.getDocument',{},nojs.sessionId);
-    const {nodeId}=await command('DOM.querySelector',{nodeId:root.nodeId,selector:'#inquiry'},nojs.sessionId);
-    return nodeId;
-  },'no-JavaScript form');
-  const {root}=await command('DOM.getDocument',{},nojs.sessionId);
-  for(const [selector,value]of [['input[name=name]','TEST SYNTHETIC'],['input[name=email]','nojs@example.invalid']]) {
-    const {nodeId}=await command('DOM.querySelector',{nodeId:root.nodeId,selector},nojs.sessionId);
-    await command('DOM.setAttributeValue',{nodeId,name:'value',value},nojs.sessionId);
+  const postsBeforeFallback = requests.filter(req=>req.path==='/api/inquiry'&&req.method==='POST').length;
+  for (const mode of ['no JavaScript', 'blocked form module', 'blocked module dependency']) {
+    const fallbackPage=await page('about:blank');
+    if(mode==='no JavaScript') await command('Emulation.setScriptExecutionDisabled',{value:true},fallbackPage.sessionId);
+    else {
+      const blocked=mode==='blocked form module'?'inquiry.js':'measurement.mjs';
+      await command('Network.enable',{},fallbackPage.sessionId);
+      await command('Network.setBlockedURLs',{urls:[origin+'/consulta/'+blocked]},fallbackPage.sessionId);
+    }
+    await command('Page.navigate',{url:origin+'/consulta/'},fallbackPage.sessionId);
+    const targets = await until(async()=>{
+      const {root}=await command('DOM.getDocument',{},fallbackPage.sessionId);
+      const pick=async selector=>(await command('DOM.querySelector',{nodeId:root.nodeId,selector},fallbackPage.sessionId)).nodeId;
+      const form=await pick('#inquiry'), submit=await pick('#inquiry button[type=submit]'), contact=await pick('#inquiry-fallback a');
+      if(form&&submit&&contact)return{form,submit,contact};
+    },mode+' markup');
+    const attrs=async nodeId=>(await command('DOM.getAttributes',{nodeId},fallbackPage.sessionId)).attributes;
+    assert.ok((await attrs(targets.form)).includes('hidden'),mode);
+    assert.ok((await attrs(targets.submit)).includes('disabled'),mode);
+    assert.ok((await attrs(targets.contact)).includes('mailto:ralph_stoecker@live.com'),mode);
+    const box=await command('DOM.getBoxModel',{nodeId:targets.contact},fallbackPage.sessionId);
+    assert.ok(box.model.width>0&&box.model.height>0,mode+' email fallback is visible');
+    await assert.rejects(command('DOM.getBoxModel',{nodeId:targets.form},fallbackPage.sessionId),mode+' form must not have a layout box');
   }
-  const {nodeId:submit}=await command('DOM.querySelector',{nodeId:root.nodeId,selector:'button[type=submit]'},nojs.sessionId);
-  await command('DOM.scrollIntoViewIfNeeded',{nodeId:submit},nojs.sessionId);
-  const {model}=await command('DOM.getBoxModel',{nodeId:submit},nojs.sessionId);
-  const point={x:(model.border[0]+model.border[2])/2,y:(model.border[1]+model.border[5])/2};
-  await command('Input.dispatchMouseEvent',{type:'mousePressed',...point,button:'left',clickCount:1},nojs.sessionId);
-  await command('Input.dispatchMouseEvent',{type:'mouseReleased',...point,button:'left',clickCount:1},nojs.sessionId);
-  await until(async()=>{const {targetInfos}=await command('Target.getTargets');return targetInfos.some(target=>target.targetId===nojs.targetId&&target.url===origin+'/api/inquiry');},'native POST without query parameters');
-  const nativeRequest=requests.filter(req=>req.path==='/api/inquiry').at(-1);
-  assert.equal(nativeRequest.method,'POST');assert.equal(nativeRequest.hasQuery,false);
-  const {root:rejectionRoot}=await command('DOM.getDocument',{},nojs.sessionId);
-  const {outerHTML}=await command('DOM.getOuterHTML',{nodeId:rejectionRoot.nodeId},nojs.sessionId);
-  assert.match(outerHTML,/storageAttempted[^a-z]+false/,'No-script native POST is safely rejected before storage');
+  assert.equal(requests.filter(req=>req.path==='/api/inquiry'&&req.method==='POST').length,postsBeforeFallback);
   assert.ok(requests.some(req=>req.path==='/api/placement-access'&&req.mode==='navigate'&&req.destination==='document'));
   assert.ok(requests.every(req=>req.path.startsWith('/')));
-  console.log('PLACEMENT_ACCESS_BROWSER=PASS: real inquiry/placement frontends and APIs; validation/correction, HttpOnly cookies, GA/Meta probes denied, middle-click, two inquiries, COOP popup isolation, cookie-free external personal link with inquiry-bound TEST storage, generic preview blocked, fresh-browser cookie URL denied, no-JavaScript POST without PII URL');
+  console.log('PLACEMENT_ACCESS_BROWSER=PASS: real inquiry/placement frontends and APIs; validation/correction, HttpOnly cookies, GA/Meta probes denied, middle-click, two inquiries, COOP popup isolation, cookie-free external personal link with inquiry-bound TEST storage, generic preview blocked, fresh-browser cookie URL denied, visible email and no POST when JS is absent or a form module is blocked');
 } finally {
   try{await command('Browser.close');}catch{}
   browser.kill();server.closeAllConnections();await new Promise(resolve=>server.close(resolve));

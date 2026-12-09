@@ -5,6 +5,9 @@ import vm from 'node:vm';
 import {validate} from '../api/inquiry.mjs';
 
 const inquiryHtml = readFileSync(new URL('../consulta/index.html', import.meta.url), 'utf8');
+assert.match(inquiryHtml, /<p id="inquiry-fallback">[^<]*<a href="mailto:ralph_stoecker@live.com">/);
+assert.match(inquiryHtml, /<form id="inquiry"[^>]*\bhidden[\s>]/, 'Do not display an uninitialized form');
+assert.match(inquiryHtml, /<button type="submit" disabled>/, 'Start non-submittable');
 const courseMarkup = inquiryHtml.match(/<select\b[^>]*\bname="course"[^>]*>([\s\S]*?)<\/select>/)[0];
 const courseOptions = [...courseMarkup.matchAll(/<option\b([^>]*)>([^<]*)<\/option>/g)]
   .map(([, attributes, label]) => attributes.match(/\bvalue="([^"]*)"/)?.[1] ?? label);
@@ -20,11 +23,11 @@ const source = readFileSync(new URL('../consulta/inquiry.js', import.meta.url), 
 const fields = new Map(Object.entries({name:'TEST', email:'first@example.invalid', course:'A1',
   experience:'Desde cero', goal:'', schedule:'', website:'', privacy:'on'}));
 let submit, requests = [], removed = false, successful = false, measurements = 0;
-const button = {}, status = {}, success = {hidden:true, focus(){}};
-const form = {querySelector:()=>button, reportValidity:()=>true, addEventListener:(name,fn)=>{submit=fn;},
+const button = {disabled:true}, fallback = {hidden:false}, status = {}, success = {hidden:true, focus(){}};
+const form = {hidden:true,querySelector:()=>button, reportValidity:()=>true, addEventListener:(name,fn)=>{submit=fn;},
   elements:courseElements(fields), reset(){}, remove(){removed=true;}};
 const context = vm.createContext({viveValidPrivateAttribution: globalThis.viveValidPrivateAttribution,
-  document:{querySelector:s=>({'#inquiry':form,'#status':status,'#success':success})[s],body:{dataset:{}}},
+  document:{querySelector:s=>({'#inquiry':form,'#inquiry-fallback':fallback,'#status':status,'#success':success})[s],body:{dataset:{}}},
   crypto:{randomUUID:()=> 'ca30b8bc-743b-44f9-bae8-a5296ab89c9b'},
   FormData:class {get(k){return fields.get(k) ?? null;} has(k){return fields.has(k);}},
   location:{search:''},history:{replaceState(){}},AbortSignal,URLSearchParams,
@@ -35,7 +38,19 @@ const context = vm.createContext({viveValidPrivateAttribution: globalThis.viveVa
     return {ok:true,json:async()=>({ok:true,stored:true,id:requests.at(-1).id,duplicate:true,test:true})};
   }
 });
+const failedForm = {hidden:true,querySelector:()=>({disabled:true}),addEventListener(){assert.fail('Must not wire submit after failed initialization');}};
+const failedFallback = {hidden:false};
+const failedContext = vm.createContext({
+  document:{querySelector:s=>({'#inquiry':failedForm,'#inquiry-fallback':failedFallback,'#status':{}})[s]},
+  crypto:{randomUUID(){throw new Error('Startup unavailable');}}
+});
+assert.throws(()=>vm.runInContext(source,failedContext),/Startup unavailable/);
+assert.equal(failedForm.hidden,true);
+assert.equal(failedFallback.hidden,false);
 vm.runInContext(source,context);
+assert.equal(form.hidden,false);
+assert.equal(button.disabled,false);
+assert.equal(fallback.hidden,true);
 await submit({preventDefault(){}});
 assert.equal(requests.length,1);
 assert.equal(button.disabled,false);
@@ -58,10 +73,10 @@ console.log('INQUIRY_UI=PASS: uncertain submission, changed retry blocked, exact
 function rejectedFlow(replies, search = '', initialCourse = 'A1') {
   const fields = new Map(Object.entries({name:'TEST',email:'synthetic@example.invalid',course:initialCourse,experience:'Desde cero',goal:'',schedule:'',website:'',privacy:'on'}));
   let submit;
-  const requests=[],status={},button={},success={hidden:true,focus(){}},link={},pilot={hidden:true};
+  const requests=[],status={},button={},fallback={hidden:false},success={hidden:true,focus(){}},link={},pilot={hidden:true};
   const form={querySelector:()=>button,elements:courseElements(fields),reportValidity:()=>true,addEventListener:(name,fn)=>{submit=fn;},reset(){},remove(){}};
   const context=vm.createContext({viveValidPrivateAttribution: globalThis.viveValidPrivateAttribution,
-    document:{querySelector:s=>({'#inquiry':form,'#status':status,'#success':success,'#placement-link':link,'#placement-pilot':pilot})[s],body:{dataset:{}}},
+    document:{querySelector:s=>({'#inquiry':form,'#inquiry-fallback':fallback,'#status':status,'#success':success,'#placement-link':link,'#placement-pilot':pilot})[s],body:{dataset:{}}},
     crypto:{randomUUID:()=> 'ca30b8bc-743b-44f9-bae8-a5296ab89c9b'},
     FormData:class {get(k){return fields.get(k)??null;} has(k){return fields.has(k);}},
     location:{search},history:{replaceState(){}},AbortSignal,URLSearchParams,

@@ -46,6 +46,11 @@ const contactChannels = {
         en: 'Hello Ralph, I am interested in learning German with VIVE DEUTSCH MX. I would like information about groups or individual lessons.',
         de: 'Hallo Ralph, ich interessiere mich für Deutschunterricht bei VIVE DEUTSCH MX. Ich hätte gern Informationen zu Gruppen oder Einzelunterricht.',
     },
+    parentsMessages: {
+        es: 'Hola Ralph, quisiera información sobre clases de alemán para mi hijo o hija con VIVE DEUTSCH MX.',
+        en: 'Hello Ralph, I would like information about German lessons for my child with VIVE DEUTSCH MX.',
+        de: 'Hallo Ralph, ich hätte gern Informationen zum Deutschunterricht für mein Kind bei VIVE DEUTSCH MX.',
+    },
     languageServicesMessages: {
         es: 'Hola Angela, me interesa una cotización u orientación para traducción, interpretación o servicios lingüísticos con VIVE DEUTSCH MX.',
         en: 'Hello Angela, I am interested in a quote or guidance for translation, interpreting or language services with VIVE DEUTSCH MX.',
@@ -69,6 +74,10 @@ function updateContactLinks() {
 
     document.querySelectorAll('.school-whatsapp-link').forEach(link => {
         link.href = buildWhatsAppUrl(contactChannels.businessWhatsApp, contactChannels.schoolMessages[lang] || contactChannels.schoolMessages.es);
+    });
+
+    document.querySelectorAll('.parents-whatsapp-link').forEach(link => {
+        link.href = buildWhatsAppUrl(contactChannels.businessWhatsApp, contactChannels.parentsMessages[lang] || contactChannels.parentsMessages.es);
     });
 
     document.querySelectorAll('.group-inquiry-link').forEach(link => {
@@ -112,7 +121,7 @@ function bindClickTracking(selector, eventName, params) {
     });
 }
 
-bindClickTracking('.school-whatsapp-link', 'whatsapp_click', {
+bindClickTracking('.school-whatsapp-link, .parents-whatsapp-link', 'whatsapp_click', {
     contact: 'ralph',
     pillar: 'german_classes',
 });
