@@ -111,7 +111,8 @@ async function click(session,selector,button='left') {
   await command('Input.dispatchMouseEvent',{type:'mouseReleased',...point,button,clickCount:1},session);
 }
 try {
-  const first=await page(origin+'/consulta/');
+  const testMetaClick='syntheticMetaClickId123456789';
+  const first=await page(origin+'/consulta/?utm_source=ig&utm_campaign=a1_minilecciones_sep2026&utm_content=mini01&fbclid='+testMetaClick);
   await command('Fetch.enable',{patterns:[{urlPattern:'https://*',requestStage:'Request'}]},first.sessionId);
   await until(()=>evaluate(first.sessionId,"document.readyState==='complete'&&!!document.querySelector('#inquiry')"),'form ready');
   assert.equal(await evaluate(first.sessionId,"document.querySelector('#inquiry').hidden||document.querySelector('#inquiry button[type=submit]').disabled"),false,'Successful setup reveals an enabled form');
@@ -121,6 +122,10 @@ try {
   await fill(first.sessionId,'first@example.invalid',true);
   await until(()=>evaluate(first.sessionId,"!document.querySelector('#placement-pilot').hidden"),'corrected inquiry accepted');
   const firstUrl=await evaluate(first.sessionId,"document.querySelector('#placement-link').href");
+  const gaForBoth=await evaluate(first.sessionId,"Array.from(window.dataLayer.find(args=>args[0]==='config'))[2].page_location");
+  assert.equal(new URL(gaForBoth).searchParams.has('fbclid'),false,'The browser must not pass the Meta click ID in the GA4 page address');
+  assert.equal(new URL(gaForBoth).searchParams.get('utm_campaign'),'a1_minilecciones_sep2026');
+  assert.equal(await evaluate(first.sessionId,"new URLSearchParams(location.search).get('fbclid')"),testMetaClick,'Meta attribution remains in the consented browser context');
   const probes=await until(()=>evaluate(first.sessionId,'window.measurementProbes?.length===2&&window.measurementProbes'),'both measurement scripts probed');
   for(const probe of probes)assert.deepEqual(probe,{domHasToken:false,cookieHasToken:false,status:403,responseHasToken:false},'Scripts loaded at the real GA/Meta insertion points must not obtain capabilities');
   const second=await page(origin+'/consulta/');

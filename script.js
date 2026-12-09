@@ -17,6 +17,11 @@ function setLanguage(lang) {
         if (value !== undefined) el.textContent = value;
     });
 
+    document.querySelectorAll('[data-i18n-aria-label]').forEach(el => {
+        const value = translations[lang]?.[el.getAttribute('data-i18n-aria-label')];
+        if (value !== undefined) el.setAttribute('aria-label', value);
+    });
+
     // Update language-aware links (legal pages)
     document.querySelectorAll('[data-href-' + lang + ']').forEach(el => {
         el.href = el.getAttribute('data-href-' + lang);
@@ -226,7 +231,8 @@ navLinks?.querySelectorAll('a, button').forEach(control => {
     control.addEventListener('click', () => closeMenu());
 });
 document.addEventListener('keydown', event => {
-    if (event.key === 'Escape') closeMenu(true);
+    if (event.key !== 'Escape') return;
+    closeMenu(navLinks?.contains(document.activeElement));
 });
 window.addEventListener('resize', () => {
     if (window.innerWidth > 1680) closeMenu();

@@ -15,11 +15,14 @@ function inlineScript(file) {
 function setup(file, saved = null) {
     const nodes = new Map();
     const events = [];
+    let active;
     function node(id) {
         if (!nodes.has(id)) nodes.set(id, {
             value: ({direction: 'es-de', mode: 'type'})[id] || 'all',
             textContent: '', innerHTML: '', disabled: false, children: [], style: {},
-            addEventListener() {}, setAttribute() {}, focus() {},
+            listeners: new Map(),
+            addEventListener(type, listener) { this.listeners.set(type, listener); },
+            setAttribute() {}, focus() { active = this; },
             appendChild(child) { this.children.push(child); }
         });
         return nodes.get(id);
@@ -36,11 +39,28 @@ function setup(file, saved = null) {
         navigator: {clipboard: {writeText: async () => {}}}
     });
     vm.runInContext(inlineScript(file), context);
-    return {nodes, events, run: source => vm.runInContext(source, context)};
+    return {nodes, events, active: () => active, run: source => vm.runInContext(source, context)};
 }
 
 assert.equal(inlineScript('vokabeltrainer.html'), inlineScript('vokabeltrainer/index.html'));
 assert.equal(inlineScript('deutsch-fehlertrainer.html'), inlineScript('deutsch-fehlertrainer/index.html'));
+
+const focusVocab = setup('vokabeltrainer/index.html');
+for (const [id, value] of [['direction', 'de-es'], ['category', 'all'], ['level', 'A1'], ['mode', 'flashcard'], ['mode', 'type']]) {
+    const control = focusVocab.nodes.get(id);
+    const answer = focusVocab.nodes.get('answer');
+    answer.value = 'old answer';
+    control.focus();
+    control.value = value;
+    control.listeners.get('change')({type: 'change', target: control});
+    assert.equal(focusVocab.active(), control, id + ' must retain focus');
+    assert.equal(answer.value, '', id + ' must refresh the card');
+    assert.equal(answer.disabled, value === 'flashcard', id + ' must apply the selected mode');
+}
+const next = focusVocab.nodes.get('nextBtn');
+next.focus();
+next.listeners.get('click')({type: 'click', target: next});
+assert.equal(focusVocab.active(), focusVocab.nodes.get('answer'), 'Next must focus the answer in typing mode');
 
 const vocab = setup('vokabeltrainer/index.html');
 vocab.run('answerInput.value = ""; checkAnswer();');

@@ -171,7 +171,7 @@
             return Math.random() > 0.5 ? "es-de" : "de-es";
         }
 
-        function nextCard() {
+        function nextCard(focusAnswer = true) {
             const pool = filteredVocabulary();
             if (!pool.length) {
                 current = null;
@@ -198,7 +198,7 @@
                 : "Escribe la traducción adecuada.";
             answerInput.disabled = modeSelect.value === "flashcard";
             answerInput.placeholder = modeSelect.value === "flashcard" ? "Modo tarjeta" : "Escribe tu respuesta";
-            if (!answerInput.disabled) answerInput.focus();
+            if (focusAnswer && !answerInput.disabled) answerInput.focus();
         }
 
         function checkAnswer() {
@@ -247,14 +247,14 @@
         }
 
         checkBtn.addEventListener("click", checkAnswer);
-        nextBtn.addEventListener("click", nextCard);
+        nextBtn.addEventListener("click", () => nextCard());
         answerInput.addEventListener("keydown", event => {
             if (event.key === "Enter") checkAnswer();
         });
-        directionSelect.addEventListener("change", nextCard);
-        categorySelect.addEventListener("change", nextCard);
-        levelSelect.addEventListener("change", nextCard);
-        modeSelect.addEventListener("change", nextCard);
+        directionSelect.addEventListener("change", () => nextCard(false));
+        categorySelect.addEventListener("change", () => nextCard(false));
+        levelSelect.addEventListener("change", () => nextCard(false));
+        modeSelect.addEventListener("change", () => nextCard(false));
 
         document.getElementById("course-inquiry").addEventListener("click", () => {
             if (window.viveConsent?.allows("analytics") && typeof window.gtag === "function") window.gtag("event", "learning_group_inquiry_clicked", {trainer: "vocabulary"});

@@ -57,7 +57,7 @@ class Element {
     }
 }
 
-function consentPage({search = '', session = new Map(), sessionGetFails = false, sessionSetFails = false, sessionRemoveFails = false, saved = null, getFails = false, setFails = false, removeFails = false, stored = new Map(saved ? [['vivePrivacyConsentV1', JSON.stringify(saved)]] : [])} = {}) {
+function consentPage({search = '', historyMode = 'normal', session = new Map(), sessionGetFails = false, sessionSetFails = false, sessionRemoveFails = false, saved = null, getFails = false, setFails = false, removeFails = false, stored = new Map(saved ? [['vivePrivacyConsentV1', JSON.stringify(saved)]] : [])} = {}) {
     const document = {documentElement: {lang: 'es'}, listeners: {}, activeElement: null};
     document.head = new Element('head', document);
     document.body = new Element('body', document);
@@ -67,7 +67,10 @@ function consentPage({search = '', session = new Map(), sessionGetFails = false,
     document.querySelectorAll = () => [];
     document.getElementsByTagName = tag => document.head.descendants().filter(node => node.tagName === tag);
     document.addEventListener = (name, callback) => { (document.listeners[name] ||= []).push(callback); };
-    const window = {location: {search, pathname: '/', hash: ''}, history: {replaceState(_state, _title, url) { window.location.search = new URL(url, 'https://example.invalid').search; }}, listeners: {}};
+    const window = {location: {search, pathname: '/', hash: ''}, history: historyMode === 'missing' ? undefined : {replaceState(_state, _title, url) {
+        if (historyMode === 'throws') { const error = new Error('URL rewrite unavailable'); error.name='SecurityError'; throw error; }
+        if (historyMode !== 'noop') window.location.search = new URL(url, 'https://example.invalid').search;
+    }}, listeners: {}};
     window.addEventListener = (name, callback) => { window.listeners[name] = callback; };
     window.dispatchEvent = event => window.listeners[event.type]?.(event);
     const context = vm.createContext({window, document, URL, URLSearchParams, CustomEvent: class {
@@ -121,6 +124,28 @@ for (const failures of [{sessionGetFails:true}, {sessionSetFails:true}, {session
 }
 
 const grant = {analytics: true, marketing: true};
+for (const historyMode of ['throws','noop','missing']) {
+    const stuck = consentPage({historyMode,search:'?unknown=synthetic_private',saved:grant});
+    const assertBlocked = () => {
+        assert.equal(stuck.window.viveConsent.allows('analytics'),false);
+        assert.equal(stuck.window.viveConsent.allows('marketing'),false);
+        assert.equal(stuck.window.__viveDeutschGaLoaded,undefined);
+        assert.equal(stuck.window.__viveDeutschMetaPixelLoaded,undefined);
+        assert.equal(stuck.window['ga-disable-G-07SGVPMFHL'],true);
+        assert.equal(stuck.window.location.search,'?unknown=synthetic_private');
+    };
+    assertBlocked();
+    stuck.choose('all');
+    assert.ok(stuck.document.getElementById('vive-consent-settings'));
+    assertBlocked();
+    stuck.choose('necessary');
+    assert.equal(stuck.window.viveConsent.get().analytics,false,'Withdrawal remains usable');
+    assert.equal(stuck.window.viveConsent.get().marketing,false);
+    assertBlocked();
+    const safe = consentPage({historyMode,search:'?utm_source=instagram&utm_campaign=a1_minilecciones_sep2026&utm_content=mini01',saved:grant});
+    assert.equal(safe.window.__viveDeutschGaLoaded,true,'An already clean address is not a reason to block a grant');
+    assert.equal(safe.window.__viveDeutschMetaPixelLoaded,true);
+}
 const withdrawal = consentPage({saved: grant, setFails: true});
 withdrawal.choose('necessary');
 assert.equal(withdrawal.window.viveConsent.allows('analytics'), false, 'A failed storage write must not restore the previous analytics grant');
@@ -164,6 +189,24 @@ const config = blocked.window.dataLayer.filter(command => command[0] === 'config
 assert.equal(config.allow_google_signals, true, 'Changing marketing consent must update a previously loaded GA configuration');
 assert.equal(config.send_page_view, false, 'Consent changes must not count another page view');
 
+// The canonical address supplied to GA4 must exclude Meta's identifier.
+const metaClick = 'syntheticMetaClickId123456789';
+const taggedSearch = '?utm_source=ig&utm_medium=paid_social&utm_campaign=a1_minilecciones_sep2026&utm_content=mini01&fbclid='+metaClick;
+for (const choice of ['analytics','all']) {
+    const page = consentPage({search: taggedSearch});
+    page.choose(choice);
+    const gaConfigs = page.window.dataLayer.filter(command => command[0] === 'config');
+    const url = new URL(gaConfigs.at(-1)[2].page_location);
+    assert.equal(url.searchParams.has('fbclid'),false, 'Do not supply Meta click IDs to GA4');
+    assert.equal(url.searchParams.get('utm_campaign'),'a1_minilecciones_sep2026');
+    assert.equal(url.searchParams.get('utm_content'),'mini01');
+    assert.equal(new URLSearchParams(page.window.location.search).get('fbclid'),metaClick, 'Preserve the consent-gated Meta context');
+    assert.equal(Boolean(page.window.__viveDeutschMetaPixelLoaded),choice === 'all');
+    if (choice === 'analytics') {
+        page.choose('all');
+        assert.equal(new URL(page.window.dataLayer.filter(command => command[0] === 'config').at(-1)[2].page_location).searchParams.has('fbclid'), false);
+    }
+}
 // Two tabs share persisted consent but must synchronize loaded provider state.
 const shared = new Map([['vivePrivacyConsentV1', JSON.stringify(grant)]]);
 const tabA = consentPage({stored: shared}), tabB = consentPage({stored: shared});
@@ -200,14 +243,20 @@ function homepage({savedLang = null, getFails = false, setFails = false, search 
     const buttons = ['es', 'en', 'de'].map(lang => { const button = make(); button.dataset.lang = lang; return button; });
     const card = make(), toggle = make(), school = make(), angela = make(), parents = make(), menu = make(), links = make();
     parents.setAttribute('data-i18n', 'parents.cta1');
+    const languageGroup = make(), navWhatsApp = make();
+    for (const [element,key] of [[menu,'a11y.menu'],[languageGroup,'a11y.site-language'],[navWhatsApp,'a11y.nav-whatsapp']]) {
+        element.setAttribute('data-i18n-aria-label',key);
+    }
     toggle.classes.add('blog-toggle');
     toggle.setAttribute('data-i18n', 'blog.read-more');
     toggle.closest = () => card;
     const firstLink = new Element('a', document);
     links.appendChild(firstLink);
+    links.contains = element => element === links || element === firstLink;
     links.querySelectorAll = () => [];
     const selectors = {'.lang-btn': buttons, '[data-i18n]': [toggle, parents], '.parents-whatsapp-link': [parents], '.school-whatsapp-link': [school], '.angela-whatsapp-link': [angela], '.blog-toggle': [toggle]};
     selectors['.school-whatsapp-link, .parents-whatsapp-link'] = [school, parents];
+    selectors['[data-i18n-aria-label]'] = [menu, languageGroup, navWhatsApp];
     document.querySelectorAll = selector => selectors[selector] || [];
     document.querySelector = selector => ({'.menu-toggle': menu, '.nav-links': links})[selector] || null;
     document.getElementById = id => ['year', 'navbar'].includes(id) ? make() : null;
@@ -219,7 +268,7 @@ function homepage({savedLang = null, getFails = false, setFails = false, search 
     vm.runInContext(read('attribution.js'), context);
     vm.runInContext(read('translations.js'), context);
     vm.runInContext(read('script.js'), context);
-    return {document, window, buttons, card, toggle, school, angela, parents, menu, firstLink, keyEvents, events, run: code => vm.runInContext(code, context)};
+    return {document, window, buttons, card, toggle, school, angela, parents, menu, languageGroup, navWhatsApp, firstLink, keyEvents, events, run: code => vm.runInContext(code, context)};
 }
 
 for (const storage of [{getFails: true, setFails: true}, {setFails: true}, {savedLang: 'unsupported'}]) {
@@ -242,12 +291,29 @@ for (const [lang, ralph, angela] of [['es', 'Hola Ralph,', 'Hola Angela,'],
     assert.ok(schoolLink.searchParams.get('text').startsWith(ralph));
     assert.ok(serviceLink.searchParams.get('text').startsWith(angela));
 }
+const navA11y = homepage();
+const navLabels = [
+    ['Menú de navegación', 'Idioma del sitio', 'WhatsApp Business: escribirle a Ralph'],
+    ['Navigation menu', 'Site language', 'WhatsApp Business: message Ralph'],
+    ['Navigationsmenü', 'Sprache der Website', 'WhatsApp Business: Ralph schreiben'],
+];
+for (const [index, expected] of navLabels.entries()) {
+    navA11y.buttons[index].fire('click');
+    assert.deepEqual([navA11y.menu, navA11y.languageGroup, navA11y.navWhatsApp].map(el => el.getAttribute('aria-label')), expected);
+}
 const home = homepage();
 home.menu.fire('click');
 assert.equal(home.document.activeElement, home.firstLink);
 home.keyEvents.keydown({key: 'Escape'});
 assert.equal(home.document.activeElement, home.menu);
 assert.equal(home.menu.getAttribute('aria-expanded'), 'false');
+home.menu.fire('click');
+home.buttons[2].focus();
+home.keyEvents.keydown({key: 'Escape'});
+assert.equal(home.menu.getAttribute('aria-expanded'), 'false', 'Escape still closes the menu from the language switcher');
+assert.equal(home.document.activeElement, home.buttons[2], 'Escape must keep focus outside the closing links');
+home.keyEvents.keydown({key: 'Escape'});
+assert.equal(home.document.activeElement, home.buttons[2], 'Escape does not move focus when the menu is closed');
 home.toggle.fire('click');
 home.buttons[2].fire('click');
 assert.equal(home.toggle.textContent, 'Weniger anzeigen ↑', 'An expanded article must keep its collapse label after language changes');
@@ -266,6 +332,10 @@ assert.equal(home.events.length, 1, 'A withdrawal must immediately block further
 const html = read('index.html');
 assert.match(html, /<a[^>]+href="https:\/\/ralphrudiger\.setmore\.com"[^>]+id="setmore-trigger"/);
 assert.equal(html.includes('anywhere-book-now.js'), false, 'Booking must not require the integration script');
+for (const [index, key] of ['a11y.menu','a11y.site-language','a11y.nav-whatsapp'].entries()) {
+    const tag = [...html.matchAll(/<[^<>]+data-i18n-aria-label="([^"]+)"[^>]*>/g)].find(match => match[1] === key)?.[0];
+    assert.equal(tag?.match(/aria-label="([^"]+)"/)?.[1], navLabels[0][index], 'Spanish label must be correct before scripts load');
+}
 const parentsTag = html.match(/<a[^>]+data-i18n="parents.cta1"[^>]*>/)?.[0];
 assert.ok(parentsTag?.includes('parents-whatsapp-link'), 'Parents need a direct contact, not the general booking section');
 assert.equal(parentsTag.match(/href="([^"]+)"/)?.[1], homepage().parents.href,

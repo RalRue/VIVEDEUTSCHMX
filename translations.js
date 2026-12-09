@@ -11,6 +11,9 @@ const translations = {
         'nav.contact': 'Contacto',
         'a11y.skip': 'Saltar al contenido principal',
         'nav.cta': 'Consultar grupo A1',
+        'a11y.menu': 'Menú de navegación',
+        'a11y.site-language': 'Idioma del sitio',
+        'a11y.nav-whatsapp': 'WhatsApp Business: escribirle a Ralph',
 
         'hero.eyebrow': 'Idioma · documentos · México y Alemania',
         'hero.title1': 'Conecta México y Alemania',
@@ -286,6 +289,9 @@ const translations = {
         'nav.contact': 'Contact',
         'a11y.skip': 'Skip to main content',
         'nav.cta': 'Ask about the A1 group',
+        'a11y.menu': 'Navigation menu',
+        'a11y.site-language': 'Site language',
+        'a11y.nav-whatsapp': 'WhatsApp Business: message Ralph',
 
         'hero.eyebrow': 'Language · documents · Mexico and Germany',
         'hero.title1': 'Connect Mexico and Germany',
@@ -561,6 +567,9 @@ const translations = {
         'nav.contact': 'Kontakt',
         'a11y.skip': 'Zum Hauptinhalt springen',
         'nav.cta': 'A1-Gruppe anfragen',
+        'a11y.menu': 'Navigationsmenü',
+        'a11y.site-language': 'Sprache der Website',
+        'a11y.nav-whatsapp': 'WhatsApp Business: Ralph schreiben',
 
         'hero.eyebrow': 'Sprache · Dokumente · Mexiko und Deutschland',
         'hero.title1': 'Mexiko und Deutschland verbinden',

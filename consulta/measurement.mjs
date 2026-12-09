@@ -14,12 +14,15 @@ export function sendMeasurement(result, consent, attribution = new URLSearchPara
   // Called only after personal fields have been removed from the document.
   const plan = measurementPlan(result, consent);
   if (plan.some(e => e.provider === 'ga4')) {
+    const googlePageLocation = new URL('https://vive-deutsch-mx.vercel.app/consulta/');
+    googlePageLocation.search = attribution.toString();
+    googlePageLocation.searchParams.delete('fbclid');
     window.dataLayer = window.dataLayer || [];
     window.gtag = function() { window.dataLayer.push(arguments); };
     window.gtag('consent', 'default', {analytics_storage: 'granted', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied'});
     window.gtag('js', new Date());
     window.gtag('config', 'G-07SGVPMFHL', {send_page_view: false, allow_google_signals: false, allow_ad_personalization_signals: false,
-      page_location: 'https://vive-deutsch-mx.vercel.app/consulta/?' + attribution.toString(), page_referrer: ''});
+      page_location: googlePageLocation.href, page_referrer: ''});
     window.gtag('event', 'generate_lead');
     const ga = document.createElement('script'); ga.async = true; ga.src = 'https://www.googletagmanager.com/gtag/js?id=G-07SGVPMFHL'; document.head.appendChild(ga);
   }

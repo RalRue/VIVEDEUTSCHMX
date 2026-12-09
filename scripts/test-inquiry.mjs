@@ -6,7 +6,7 @@ import vm from 'node:vm';
 import {sheetValues,sheetDisplay,sheetWriteMethods} from './synthetic-sheet.cjs';
 import {computeHmacSha256Signature} from './synthetic-utilities.cjs';
 import {createHandler, validate} from '../api/inquiry.mjs';
-import {measurementPlan, safeAttribution} from '../consulta/measurement.mjs';
+import {measurementPlan, safeAttribution, sendMeasurement} from '../consulta/measurement.mjs';
 
 const id = 'ca30b8bc-743b-44f9-bae8-a5296ab89c9b';
 const body = {id, name:'PRUEBA VIVE', email:'test-vive@example.com', course:'A1', experience:'Desde cero',
@@ -76,6 +76,23 @@ assert.equal(JSON.stringify(successful).includes('example.com'),false);
 assert.equal(measurementPlan(successful,{analytics:true,marketing:true}).length,2);
 assert.equal(measurementPlan(successful,{analytics:false,marketing:false}).length,0);
 for (const state of [{...successful,stored:false},{...successful,test:true},{...successful,duplicate:true},{...successful,ok:false}]) assert.equal(measurementPlan(state,{analytics:true,marketing:true}).length,0);
+// Capture SDK inputs locally; no provider scripts execute in this fixture.
+for (const marketing of [false,true]) {
+  const scripts=[];
+  const tagging=safeAttribution('?utm_source=ig&utm_campaign=a1_minilecciones_sep2026&utm_content=mini01&fbclid=syntheticMetaClickId123456789');
+  globalThis.window={};
+  globalThis.document={createElement:()=>({}),head:{appendChild:script=>scripts.push(script.src)}};
+  try {
+    sendMeasurement(successful,{analytics:true,marketing},tagging);
+    const location=new URL(globalThis.window.dataLayer.find(command=>command[0]==='config')[2].page_location);
+    assert.equal(location.searchParams.has('fbclid'),false);
+    assert.equal(location.searchParams.get('utm_campaign'),'a1_minilecciones_sep2026');
+    assert.equal(location.searchParams.get('utm_content'),'mini01');
+    assert.equal(tagging.get('fbclid'),'syntheticMetaClickId123456789','Do not mutate the attribution provided to the consent-gated Meta path');
+    assert.equal(scripts.some(src=>src.startsWith('https://connect.facebook.net/')),marketing);
+    assert.equal(Boolean(globalThis.window.fbq?.queue.some(command=>command[0]==='track'&&command[1]==='Lead')),marketing);
+  } finally {delete globalThis.document;delete globalThis.window;}
+}
 const html = readFileSync(new URL('../consulta/index.html',import.meta.url),'utf8');
 assert.ok(html.includes('href="/consulta/inquiry.css"'));
 assert.ok(html.includes('src="/consulta/inquiry.js"'));

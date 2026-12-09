@@ -12,9 +12,19 @@
     } catch (error) { /* An explicit URL choice stays authoritative on this page. */ }
     const attribution = globalThis.viveSafeAttribution(window.location.search).toString();
     const cleanPath = (window.location.pathname || '/') + (attribution ? '?' + attribution : '');
-    const pageLocation = 'https://vive-deutsch-mx.vercel.app' + cleanPath;
+    // Keep Meta's approved click ID in the browser context, not in the GA4 page address.
+    const googlePageLocation = new URL('https://vive-deutsch-mx.vercel.app' + cleanPath);
+    googlePageLocation.searchParams.delete('fbclid');
     // Remove unapproved query fields before optional GA/Meta scripts can read them.
-    window.history?.replaceState(null, '', cleanPath + (window.location.hash || ''));
+    try {
+        window.history?.replaceState(null, '', cleanPath + (window.location.hash || ''));
+    } catch (error) { /* Keep privacy controls usable even when rewriting is blocked. */ }
+    // A blocked or ineffective rewrite must not expose unapproved URL data to either SDK.
+    const currentQuery = new URLSearchParams(window.location.search);
+    const approvedQuery = new URLSearchParams(attribution);
+    currentQuery.sort();
+    approvedQuery.sort();
+    const trackingUrlReady = currentQuery.toString() === approvedQuery.toString();
     let memoryConsent = null;
     let consentStorageFailed = false;
 
@@ -71,12 +81,12 @@
 
     function allows(category) {
         const consent = readConsent();
-        return Boolean(consent && consent[category] === true);
+        return trackingUrlReady && Boolean(consent && consent[category] === true);
     }
 
     function updateGoogleConsent(consent) {
-        const analyticsGranted = Boolean(consent && consent.analytics === true);
-        const marketingGranted = Boolean(consent && consent.marketing === true);
+        const analyticsGranted = trackingUrlReady && Boolean(consent && consent.analytics === true);
+        const marketingGranted = trackingUrlReady && Boolean(consent && consent.marketing === true);
         window['ga-disable-' + measurementId] = !analyticsGranted;
         window.gtag('consent', 'update', {
             analytics_storage: analyticsGranted ? 'granted' : 'denied',
@@ -88,6 +98,7 @@
             window.gtag('config', measurementId, {
                 allow_google_signals: marketingGranted,
                 allow_ad_personalization_signals: marketingGranted,
+                page_location: googlePageLocation.href,
                 send_page_view: false
             });
         }
@@ -104,7 +115,7 @@
         if (internalVisit) window.gtag('set', { traffic_type: 'internal' });
         window.gtag('config', measurementId, {
             anonymize_ip: true,
-            page_location: pageLocation,
+            page_location: googlePageLocation.href,
             page_referrer: '',
             allow_google_signals: allows('marketing'),
             allow_ad_personalization_signals: allows('marketing')
